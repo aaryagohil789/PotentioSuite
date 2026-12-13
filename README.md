@@ -1,3 +1,6 @@
+<img width="1008" height="702" alt="image" src="https://github.com/user-attachments/assets/3936caea-9687-4bd5-8090-b7d32db81ecf" />
+
+
 # PotentioSuite
 
 A desktop Python application (`tkinter` + `matplotlib` + `scipy`) for automated processing, smoothing, capacitance/energy/power analysis, and Dunn's deconvolution of **Cyclic Voltammetry (CV)** and **Galvanostatic Charge-Discharge (GCD)** supercapacitor data.
