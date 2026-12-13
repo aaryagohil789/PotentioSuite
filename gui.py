@@ -231,7 +231,25 @@ PLOT_PALETTE = [
     "#5FA300",  # Leaf green
     "#D99B00",  # Ochre gold
     "#D63074",  # Magenta rose
+    "#1F4E8C",  # Deep cobalt blue
+    "#8E44AD",  # Rich amethyst
+    "#00A878",  # Emerald jade
+    "#C0392B",  # Crimson red
+    "#795548",  # Warm espresso brown
+    "#2C7BB6",  # Steel azure
+    "#E67E22",  # Burnt tangerine
 ]
+
+
+def get_curve_color(idx: int, total: int = 0) -> str:
+    """Return a high-contrast color; uses curated palette up to 14 curves, then perceptually spaced hues."""
+    if idx < len(PLOT_PALETTE):
+        return PLOT_PALETTE[idx]
+    cmap = plt.get_cmap("turbo")
+    # Spread overflow indices across [0.08, 0.92] using golden-ratio stepping to avoid adjacent collisions
+    pos = 0.08 + 0.84 * (((idx - len(PLOT_PALETTE)) * 0.61803398875) % 1.0)
+    r, g, b, _ = cmap(pos)
+    return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
 
 
 def compute_ui_scale(root: tk.Tk) -> float:
@@ -3129,10 +3147,7 @@ class ElectrochemGUI:
         self.user_state["last_analyzed_dir"] = target_dir
         save_user_state({"last_analyzed_dir": target_dir})
 
-        existing = {str(w) for w in self.root.winfo_children() if isinstance(w, tk.Toplevel)}
         gcd_smooth_viewer.launch_smooth_viewer(target_dir, parent=self.root)
-        expand_viewer_toplevels(self.root, existing)
-        self.root.after(60, lambda: expand_viewer_toplevels(self.root, existing))
 
     def _open_merger_viewer(self):
         if gcd_merger_viewer is None:
@@ -3158,10 +3173,7 @@ class ElectrochemGUI:
         self.user_state["last_merged_dir"] = target_dir
         save_user_state({"last_merged_dir": target_dir})
 
-        existing = {str(w) for w in self.root.winfo_children() if isinstance(w, tk.Toplevel)}
         gcd_merger_viewer.launch_merger_viewer(target_dir, parent=self.root)
-        expand_viewer_toplevels(self.root, existing)
-        self.root.after(60, lambda: expand_viewer_toplevels(self.root, existing))
 
     def _open_wide_gcd_exporter(self):
         if not self.gcd_records:
@@ -3757,7 +3769,7 @@ class ElectrochemGUI:
                 return
 
             for idx, r in enumerate(self.results):
-                color = PLOT_PALETTE[idx % len(PLOT_PALETTE)]
+                color = get_curve_color(idx)
                 if self.show_raw_dots_var.get():
                     self.ax.plot(r["v_raw"], r["i_raw"], "o", color=color, alpha=0.25, markersize=3.2)
                 self.ax.plot(r["v_smooth"], r["i_smooth"], "-", color=color, linewidth=2.0, label=r["label"])
@@ -3785,7 +3797,7 @@ class ElectrochemGUI:
             prev_slope = 0.0
 
             for idx, item in enumerate(plot_items):
-                color = PLOT_PALETTE[idx % len(PLOT_PALETTE)]
+                color = get_curve_color(idx)
                 df_curve = item.get(df_key)
                 if df_curve is None:
                     df_curve = item.get("df_smooth") if "df_smooth" in item else item.get("df_merged")

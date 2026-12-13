@@ -19,7 +19,24 @@ MULTI_COLORS = [
     "#5FA300",
     "#D99B00",
     "#D63074",
+    "#1F4E8C",
+    "#8E44AD",
+    "#00A878",
+    "#C0392B",
+    "#795548",
+    "#2C7BB6",
+    "#E67E22",
 ]
+
+
+def _get_multi_color(idx: int) -> str:
+    if idx < len(MULTI_COLORS):
+        return MULTI_COLORS[idx]
+    import matplotlib.pyplot as _plt
+    cmap = _plt.get_cmap("turbo")
+    pos = 0.08 + 0.84 * (((idx - len(MULTI_COLORS)) * 0.61803398875) % 1.0)
+    r, g, b, _ = cmap(pos)
+    return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
 
 
 def _natural_sort_key(text: str) -> List[Tuple[int, object]]:
@@ -106,6 +123,38 @@ def _load_smooth_csv(csv_path: str) -> Tuple[pd.DataFrame, float, float]:
     return df, duration_s, ir_drop_v
 
 
+_NB_BG = "#FAF9F6"
+_NB_CARD = "#FFFFFF"
+_NB_INK = "#121212"
+_NB_CYAN = "#A8E6FF"
+_NB_LAVENDER = "#C8C6FF"
+
+
+def _style_nb_figure(fig: Figure, axes) -> None:
+    """Apply Neobrutalist styling to a Matplotlib figure and its axes."""
+    fig.patch.set_facecolor(_NB_BG)
+    ax_list = axes if isinstance(axes, (list, tuple)) else [axes]
+    for ax in ax_list:
+        ax.set_facecolor(_NB_CARD)
+        for spine in ax.spines.values():
+            spine.set_edgecolor(_NB_INK)
+            spine.set_linewidth(1.6)
+        ax.tick_params(colors=_NB_INK, width=1.4, labelsize=9.5)
+        ax.xaxis.label.set_color(_NB_INK)
+        ax.yaxis.label.set_color(_NB_INK)
+        ax.title.set_color(_NB_INK)
+        ax.title.set_fontweight("bold")
+
+
+def _center_window(win: tk.Misc, w: int, h: int) -> None:
+    win.update_idletasks()
+    sw = win.winfo_screenwidth()
+    sh = win.winfo_screenheight()
+    x = max(20, (sw - w) // 2)
+    y = max(20, (sh - h) // 2)
+    win.geometry(f"{w}x{h}+{x}+{y}")
+
+
 def _plot_smooth_on_axis(
     ax, df: pd.DataFrame, title: str, duration_s: float, ir_drop_v: float
 ) -> None:
@@ -114,7 +163,7 @@ def _plot_smooth_on_axis(
         d_rows = df[df["Segment"] == "Discharge"]
 
         for seg_name, grp in df.groupby("Segment", sort=False):
-            ax.plot(grp["Time (s)"], grp["Potential (V)"], label=str(seg_name), linewidth=1.8)
+            ax.plot(grp["Time (s)"], grp["Potential (V)"], label=str(seg_name), linewidth=2.0)
 
         if len(c_rows) > 0 and len(d_rows) > 0:
             t_ir = [float(c_rows["Time (s)"].iloc[-1]), float(d_rows["Time (s)"].iloc[0])]
@@ -129,40 +178,54 @@ def _plot_smooth_on_axis(
                 zorder=4,
             )
 
-        ax.legend(loc="best", frameon=True)
+        leg = ax.legend(loc="best", frameon=True, facecolor=_NB_CARD, edgecolor=_NB_INK, fontsize=9)
+        leg.get_frame().set_linewidth(1.3)
     else:
-        ax.plot(df["Time (s)"], df["Potential (V)"], linewidth=1.8)
+        ax.plot(df["Time (s)"], df["Potential (V)"], linewidth=2.0)
 
     ax.set_title(
         f"{title}\nDuration: {duration_s:.2f} s | IR Drop: {ir_drop_v:.4f} V",
-        fontsize=10,
+        fontsize=10.5,
+        fontweight="bold",
+        pad=8,
     )
-    ax.set_xlabel("Time (s)")
-    ax.set_ylabel("Potential (V)")
-    ax.grid(True, linestyle="--", alpha=0.4)
+    ax.set_xlabel("Time (s)", fontsize=10, fontweight="bold", labelpad=6)
+    ax.set_ylabel("Potential (V)", fontsize=10, fontweight="bold", labelpad=8)
+    ax.grid(True, linestyle="--", color=_NB_INK, alpha=0.18, linewidth=1.0)
 
 
 def _show_smooth_figure_in_toplevel(
     fig: Figure,
     window_title: str,
     parent: Optional[tk.Misc],
-    geometry: str = "1180x740",
+    geometry: str = "960x600",
 ) -> None:
-    """Display a smoothed GCD Figure in a generously sized Toplevel window."""
+    """Display a smoothed GCD Figure in a Neobrutalist Toplevel window."""
     plot_win = tk.Toplevel(parent) if parent is not None else tk.Tk()
     plot_win.title(window_title)
-    plot_win.geometry(geometry)
-    plot_win.minsize(960, 620)
+    plot_win.configure(bg=_NB_BG)
+    try:
+        w_str, h_str = geometry.lower().split("x")
+        _center_window(plot_win, int(w_str), int(h_str))
+    except Exception:
+        plot_win.geometry(geometry)
+    plot_win.minsize(780, 480)
     if parent is not None:
         plot_win.transient(parent)
 
-    canvas = FigureCanvasTkAgg(fig, master=plot_win)
+    frame = tk.Frame(plot_win, bg=_NB_BG, padx=8, pady=8)
+    frame.pack(fill=tk.BOTH, expand=True)
+
+    canvas = FigureCanvasTkAgg(fig, master=frame)
     canvas.draw()
+    canvas.get_tk_widget().configure(bg=_NB_BG, highlightthickness=0)
     canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 
-    toolbar_frame = ttk.Frame(plot_win)
+    toolbar_frame = tk.Frame(plot_win, bg=_NB_CARD, highlightbackground=_NB_INK, highlightthickness=1)
     toolbar_frame.pack(fill=tk.X)
-    NavigationToolbar2Tk(canvas, toolbar_frame).update()
+    tb = NavigationToolbar2Tk(canvas, toolbar_frame)
+    tb.config(background=_NB_CARD)
+    tb.update()
 
     if parent is None:
         plot_win.mainloop()
@@ -176,7 +239,7 @@ def plot_single_smooth_cycle(
 ):
     """Plot a single smoothed cycle CSV."""
     df, dur, ir = _load_smooth_csv(csv_path)
-    fig = Figure(figsize=(9.5, 6.0), dpi=100)
+    fig = Figure(figsize=(9.0, 5.4), dpi=100, facecolor=_NB_BG)
     ax = fig.add_subplot(111)
     _plot_smooth_on_axis(
         ax,
@@ -185,9 +248,10 @@ def plot_single_smooth_cycle(
         duration_s=dur,
         ir_drop_v=ir,
     )
-    fig.tight_layout()
+    _style_nb_figure(fig, ax)
+    fig.tight_layout(pad=2.0)
     if show:
-        _show_smooth_figure_in_toplevel(fig, title or os.path.basename(csv_path), parent=parent)
+        _show_smooth_figure_in_toplevel(fig, title or os.path.basename(csv_path), parent=parent, geometry="940x580")
     return fig, ax
 
 
@@ -203,7 +267,7 @@ def plot_compare_smooth_cycles(
     df1, dur1, ir1 = _load_smooth_csv(csv_path_1)
     df2, dur2, ir2 = _load_smooth_csv(csv_path_2)
 
-    fig = Figure(figsize=(13.5, 5.6), dpi=100)
+    fig = Figure(figsize=(11.4, 5.2), dpi=100, facecolor=_NB_BG)
     ax1 = fig.add_subplot(121)
     ax2 = fig.add_subplot(122, sharey=ax1)
     _plot_smooth_on_axis(
@@ -212,14 +276,14 @@ def plot_compare_smooth_cycles(
     _plot_smooth_on_axis(
         ax2, df2, title=title_2 or os.path.basename(csv_path_2), duration_s=dur2, ir_drop_v=ir2
     )
-
-    fig.tight_layout()
+    _style_nb_figure(fig, (ax1, ax2))
+    fig.tight_layout(pad=2.2, w_pad=3.2)
     if show:
         _show_smooth_figure_in_toplevel(
             fig,
             f"Compare: {title_1 or os.path.basename(csv_path_1)} vs {title_2 or os.path.basename(csv_path_2)}",
             parent=parent,
-            geometry="1280x720",
+            geometry="1140x560",
         )
     return fig, (ax1, ax2)
 
@@ -257,7 +321,7 @@ def plot_multi_cycle_single_rate(
         diffs = np.diff(t_zeroed)
         pos_diffs = diffs[diffs > 0]
         dt_step = float(np.median(pos_diffs)) if len(pos_diffs) > 0 else 0.2
-        color = MULTI_COLORS[idx % len(MULTI_COLORS)]
+        color = _get_multi_color(idx)
 
         if overlay_from_zero:
             t_plot = t_zeroed
@@ -340,8 +404,9 @@ def launch_smooth_viewer(smooth_root: str, parent: Optional[tk.Misc] = None) -> 
 
     win = tk.Toplevel(parent) if parent is not None else tk.Tk()
     win.title("Smoothed GCD Cycle Viewer")
-    win.geometry("780x460")
-    win.minsize(700, 420)
+    win.configure(bg=_NB_BG)
+    _center_window(win, 690, 440)
+    win.minsize(640, 380)
     if parent is not None:
         win.transient(parent)
 
@@ -351,57 +416,96 @@ def launch_smooth_viewer(smooth_root: str, parent: Optional[tk.Misc] = None) -> 
     rate_var = tk.StringVar(master=win, value=folder_order[0])
     overlay_t0_var = tk.BooleanVar(master=win, value=True)
 
-    pad = {"padx": 14, "pady": 6}
+    # Neobrutalist Header Strip
+    hdr = tk.Frame(win, bg=_NB_LAVENDER, highlightbackground=_NB_INK, highlightthickness=2)
+    hdr.pack(fill=tk.X, padx=12, pady=(12, 8))
+    tk.Label(
+        hdr,
+        text="●  SMOOTHED GCD CYCLE VIEWER",
+        font=("Consolas", 10, "bold"),
+        bg=_NB_LAVENDER,
+        fg=_NB_INK,
+        padx=10,
+        pady=6,
+    ).pack(side=tk.LEFT)
 
-    ttk.Label(win, text="Viewing Mode:").grid(row=0, column=0, sticky="w", **pad)
-    mode_frame = ttk.Frame(win)
-    mode_frame.grid(row=0, column=1, sticky="w", **pad)
-    ttk.Radiobutton(
-        mode_frame,
-        text="Multi-Cycle (Single Current Density)",
-        variable=mode_var,
-        value="multi_rate",
-    ).pack(side="left", padx=(0, 12))
-    ttk.Radiobutton(mode_frame, text="One at a Time", variable=mode_var, value="single").pack(
-        side="left", padx=(0, 12)
+    # Main Neobrutalist Card
+    card = tk.Frame(win, bg=_NB_CARD, highlightbackground=_NB_INK, highlightthickness=2, padx=12, pady=10)
+    card.pack(fill=tk.BOTH, expand=True, padx=12, pady=(0, 8))
+    card.columnconfigure(1, weight=1)
+    card.rowconfigure(2, weight=1)
+
+    pad = {"padx": 8, "pady": 6}
+
+    tk.Label(card, text="Viewing Mode:", bg=_NB_CARD, fg=_NB_INK, font=("Segoe UI", 9, "bold")).grid(
+        row=0, column=0, sticky="w", **pad
     )
-    ttk.Radiobutton(
-        mode_frame, text="Compare Two Side-by-Side", variable=mode_var, value="compare"
-    ).pack(side="left")
+    mode_frame = tk.Frame(card, bg=_NB_CARD)
+    mode_frame.grid(row=0, column=1, sticky="w", **pad)
+    for txt, val in [
+        ("Multi-Cycle (Single Rate)", "multi_rate"),
+        ("One at a Time", "single"),
+        ("Compare Side-by-Side", "compare"),
+    ]:
+        tk.Radiobutton(
+            mode_frame,
+            text=txt,
+            variable=mode_var,
+            value=val,
+            bg=_NB_CARD,
+            fg=_NB_INK,
+            activebackground=_NB_CARD,
+            selectcolor=_NB_CYAN,
+            font=("Segoe UI", 9),
+        ).pack(side="left", padx=(0, 10))
 
     # --- Single / Compare widgets ---
-    lbl_c1 = ttk.Label(win, text="Smooth Cycle A:")
-    combo1 = ttk.Combobox(win, textvariable=cycle1_var, values=labels, state="readonly", width=48)
+    lbl_c1 = tk.Label(card, text="Smooth Cycle A:", bg=_NB_CARD, fg=_NB_INK, font=("Segoe UI", 9, "bold"))
+    combo1 = ttk.Combobox(card, textvariable=cycle1_var, values=labels, state="readonly", width=44)
 
-    lbl_c2 = ttk.Label(win, text="Smooth Cycle B (Compare):")
-    combo2 = ttk.Combobox(win, textvariable=cycle2_var, values=labels, state="readonly", width=48)
+    lbl_c2 = tk.Label(card, text="Smooth Cycle B:", bg=_NB_CARD, fg=_NB_INK, font=("Segoe UI", 9, "bold"))
+    combo2 = ttk.Combobox(card, textvariable=cycle2_var, values=labels, state="readonly", width=44)
 
     # --- Multi-cycle single-rate widgets ---
-    lbl_rate = ttk.Label(win, text="Current Density Folder:")
-    rate_combo = ttk.Combobox(win, textvariable=rate_var, values=folder_order, state="readonly", width=24)
+    lbl_rate = tk.Label(card, text="Current Density:", bg=_NB_CARD, fg=_NB_INK, font=("Segoe UI", 9, "bold"))
+    rate_combo = ttk.Combobox(card, textvariable=rate_var, values=folder_order, state="readonly", width=20)
 
-    lbl_multi = ttk.Label(win, text="Select Cycles (Ctrl/Shift):")
-    multi_frame = ttk.Frame(win)
-    multi_lb = tk.Listbox(multi_frame, selectmode=tk.EXTENDED, height=8, width=52)
+    lbl_multi = tk.Label(card, text="Select Cycles:", bg=_NB_CARD, fg=_NB_INK, font=("Segoe UI", 9, "bold"))
+    multi_frame = tk.Frame(card, bg=_NB_CARD)
+    multi_lb = tk.Listbox(
+        multi_frame,
+        selectmode=tk.EXTENDED,
+        height=7,
+        font=("Consolas", 9),
+        bg=_NB_BG,
+        fg=_NB_INK,
+        selectbackground=_NB_CYAN,
+        selectforeground=_NB_INK,
+        highlightthickness=2,
+        highlightbackground=_NB_INK,
+        highlightcolor=_NB_INK,
+        relief=tk.FLAT,
+    )
     multi_lb.pack(side="left", fill="both", expand=True)
     multi_sb = ttk.Scrollbar(multi_frame, orient="vertical", command=multi_lb.yview)
     multi_sb.pack(side="right", fill="y")
     multi_lb.configure(yscrollcommand=multi_sb.set)
 
-    multi_opts_frame = ttk.Frame(win)
+    multi_opts_frame = tk.Frame(card, bg=_NB_CARD)
     ttk.Button(
         multi_opts_frame,
-        text="Select All Cycles",
+        text="Select All",
+        style="Cyan.TButton" if parent is not None else "TButton",
         command=lambda: multi_lb.selection_set(0, tk.END),
-    ).pack(side="left", padx=(0, 8))
+    ).pack(side="left", padx=(0, 6))
     ttk.Button(
         multi_opts_frame,
         text="Clear",
         command=lambda: multi_lb.selection_clear(0, tk.END),
-    ).pack(side="left", padx=(0, 14))
+    ).pack(side="left", padx=(0, 12))
     ttk.Checkbutton(
         multi_opts_frame,
-        text="Overlay cycles from t = 0 s (uncheck for continuous train)",
+        text="Overlay from t = 0 s",
         variable=overlay_t0_var,
     ).pack(side="left")
 
@@ -428,18 +532,15 @@ def launch_smooth_viewer(smooth_root: str, parent: Optional[tk.Misc] = None) -> 
             multi_opts_frame.grid(row=3, column=1, sticky="w", **pad)
         elif m == "single":
             lbl_c1.grid(row=1, column=0, sticky="w", **pad)
-            combo1.grid(row=1, column=1, sticky="w", **pad)
+            combo1.grid(row=1, column=1, sticky="ew", **pad)
         else:
             lbl_c1.grid(row=1, column=0, sticky="w", **pad)
-            combo1.grid(row=1, column=1, sticky="w", **pad)
-            lbl_c2.grid(row=2, column=0, sticky="w", **pad)
-            combo2.grid(row=2, column=1, sticky="w", **pad)
+            combo1.grid(row=1, column=1, sticky="ew", **pad)
+            lbl_c2.grid(row=2, column=0, sticky="nw", **pad)
+            combo2.grid(row=2, column=1, sticky="new", **pad)
 
     mode_var.trace_add("write", _on_mode_change)
     _on_mode_change()
-
-    win.columnconfigure(1, weight=1)
-    win.rowconfigure(2, weight=1)
 
     def _on_plot():
         m = mode_var.get()
@@ -468,9 +569,15 @@ def launch_smooth_viewer(smooth_root: str, parent: Optional[tk.Misc] = None) -> 
         except Exception as exc:
             messagebox.showerror("Plot Error", str(exc), parent=win)
 
-    ttk.Button(win, text="Plot Selection", command=_on_plot).grid(
-        row=4, column=1, sticky="e", padx=14, pady=12
-    )
+    bot_bar = tk.Frame(win, bg=_NB_BG)
+    bot_bar.pack(fill=tk.X, padx=12, pady=(0, 12))
+    ttk.Button(bot_bar, text="Close", command=win.destroy).pack(side=tk.RIGHT, padx=(8, 0))
+    ttk.Button(
+        bot_bar,
+        text="▶ Plot Selection",
+        style="Primary.TButton" if parent is not None else "TButton",
+        command=_on_plot,
+    ).pack(side=tk.RIGHT)
 
     if parent is None:
         win.mainloop()
